@@ -1,0 +1,26 @@
+# Delta Lake tables
+delta/
+
+# Spark checkpoints
+checkpoints/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.dist/
+pipeline-env/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# VS Code
+.vscode/
+
+# Spark JARs
+spark-jars/
+
+# Logs
+*.log
+spark-warehouse/

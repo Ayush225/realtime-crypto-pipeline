@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Live Crypto Pipeline</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0f0f0f; color: #fff; font-family: monospace; padding: 24px; }
+    h1 { font-size: 18px; color: #aaa; margin-bottom: 20px; letter-spacing: 2px; }
+    .status { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; font-size: 12px; color: #666; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #333; }
+    .dot.live { background: #22c55e; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
+    .card { background: #1a1a1a; border: 1px solid #222; border-radius: 12px; padding: 20px; }
+    .card-symbol { font-size: 12px; color: #666; margin-bottom: 8px; letter-spacing: 2px; }
+    .card-price { font-size: 28px; font-weight: bold; color: #fff; }
+    .card-change { font-size: 12px; margin-top: 6px; }
+    .up { color: #22c55e; }
+    .dn { color: #ef4444; }
+    .chart-box { background: #1a1a1a; border: 1px solid #222; border-radius: 12px; padding: 20px; }
+    .chart-title { font-size: 12px; color: #666; margin-bottom: 16px; letter-spacing: 2px; }
+  </style>
+</head>
+<body>
+  <h1>// LIVE CRYPTO PIPELINE</h1>
+  <div class="status">
+    <div class="dot" id="dot"></div>
+    <span id="status-text">connecting...</span>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="card-symbol">BTC / USD</div>
+      <div class="card-price" id="btc-price">--</div>
+      <div class="card-change" id="btc-change">--</div>
+    </div>
+    <div class="card">
+      <div class="card-symbol">ETH / USD</div>
+      <div class="card-price" id="eth-price">--</div>
+      <div class="card-change" id="eth-change">--</div>
+    </div>
+    <div class="card">
+      <div class="card-symbol">SOL / USD</div>
+      <div class="card-price" id="sol-price">--</div>
+      <div class="card-change" id="sol-change">--</div>
+    </div>
+  </div>
+
+  <div class="chart-box">
+    <div class="chart-title">BTC PRICE — LIVE</div>
+    <canvas id="chart" height="80"></canvas>
+  </div>
+
+  <script>
+    const labels = [];
+    const btcData = [];
+    const prev = { BTC: null, ETH: null, SOL: null };
+
+    const chart = new Chart(document.getElementById('chart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'BTC',
+          data: btcData,
+          borderColor: '#f59e0b',
+          backgroundColor: 'rgba(245,158,11,0.05)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        animation: false,
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { display: false },
+          y: {
+            ticks: { color: '#666', font: { family: 'monospace', size: 11 } },
+            grid: { color: '#1f1f1f' }
+          }
+        }
+      }
+    });
+
+    function updateCard(symbol, price) {
+      const id = symbol.toLowerCase();
+      const el = document.getElementById(`${id}-price`);
+      const chg = document.getElementById(`${id}-change`);
+      if (!el) return;
+
+      el.textContent = `$${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
+
+      if (prev[symbol] !== null) {
+        const diff = price - prev[symbol];
+        const pct = ((diff / prev[symbol]) * 100).toFixed(4);
+        chg.textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(3)} (${pct}%)`;
+        chg.className = `card-change ${diff >= 0 ? 'up' : 'dn'}`;
+      }
+      prev[symbol] = price;
+    }
+
+    const ws = new WebSocket('ws://localhost:8000/ws');
+
+    ws.onopen = () => {
+      document.getElementById('dot').classList.add('live');
+      document.getElementById('status-text').textContent = 'live — kafka → spark → redis → you';
+    };
+
+    ws.onmessage = (event) => {
+      const prices = JSON.parse(event.data);
+      const now = new Date().toLocaleTimeString();
+
+      prices.forEach(p => {
+        updateCard(p.symbol, p.price);
+        if (p.symbol === 'BTC') {
+          labels.push(now);
+          btcData.push(p.price);
+          if (labels.length > 60) { labels.shift(); btcData.shift(); }
+          chart.update('none');
+        }
+      });
+    };
+
+    ws.onclose = () => {
+      document.getElementById('dot').classList.remove('live');
+      document.getElementById('status-text').textContent = 'disconnected';
+    };
+  </script>
+</body>
+</html>
